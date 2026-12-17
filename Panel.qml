@@ -109,6 +109,7 @@ Panel {
   property var pageStack: []
   property string nextPage: ""
   property bool unreadOnly: false
+  property bool unreadOnlyLoaded: false
   readonly property bool hasPrev: pageStack.length > 0
   readonly property bool hasNext: nextPage !== ""
 
@@ -202,10 +203,13 @@ Panel {
     copiedPrompt = true
   }
 
-  function refresh() {
+  function refresh(saveUnreadPref) {
     if (listProc.running || messageActionProc.running) return
     var argv = [root.script, "list"]
-    if (unreadOnly) argv.push("--unread")
+    if (unreadOnlyLoaded) {
+      argv.push(unreadOnly ? "--unread" : "--all")
+      if (saveUnreadPref === true) argv.push("--save")
+    }
     if (pageToken !== "" && validToken(pageToken)) argv.push("--page", pageToken)
     listProc.command = argv
     listProc.running = true
@@ -241,8 +245,9 @@ Panel {
   function toggleUnreadOnly() {
     if (listProc.running) return
     unreadOnly = !unreadOnly
+    unreadOnlyLoaded = true
     firstPage()
-    refresh()
+    refresh(true)
   }
 
   // Message ids come from the API, so they are input, and this one ends up in
@@ -485,6 +490,10 @@ Panel {
       unread = data.unread || 0
       total = data.total || 0
       email = data.email || ""
+      if (typeof data.unreadOnly === "boolean") {
+        unreadOnly = data.unreadOnly
+        unreadOnlyLoaded = true
+      }
       nextPage = validToken(data.nextPage) ? data.nextPage : ""
       if (messages.length === 0) cursor = -1
       else if (root.opened && cursor < 0) cursor = 0

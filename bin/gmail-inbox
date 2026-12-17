@@ -161,6 +161,11 @@ PROFILE_FILE="$CACHE_DIR/profile.json"
 LABEL_FILE="$CACHE_DIR/labels.json"
 DEMO_FILE="$CACHE_DIR/demo"
 
+STATE_ROOT="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-gmail-inbox"
+STATE_DIR="$STATE_ROOT"
+[ -n "$ACCOUNT" ] && STATE_DIR="$STATE_ROOT/$ACCOUNT"
+UNREAD_ONLY_FILE="$STATE_DIR/unread-only"
+
 # How many messages the panel lists. Clamped rather than trusted: this comes
 # from the environment, and it ends up in an API request and in a loop bound.
 max_messages() {
@@ -235,6 +240,10 @@ private_dir "$CACHE_ROOT" accounts || die "cache directory is not usable"
 if [ "$CACHE_DIR" != "$CACHE_ROOT" ]; then
   private_dir "$CACHE_DIR" || die "cache directory is not usable"
 fi
+private_dir "$STATE_ROOT" accounts || die "state directory is not usable"
+if [ "$STATE_DIR" != "$STATE_ROOT" ]; then
+  private_dir "$STATE_DIR" || die "state directory is not usable"
+fi
 
 # A cache file that is not a JSON object takes jq down with it, and --slurpfile
 # fails the whole run rather than the one lookup. That would leave the widget
@@ -300,17 +309,33 @@ account_email() {
 # Read state and stars do change, and are read fresh every time as two id
 # searches - one request each, however long the page is.
 
+saved_unread_only() { readable_file "$UNREAD_ONLY_FILE"; }
+
+save_unread_only() {
+  if [ -n "$1" ]; then
+    printf '' | write_private "$UNREAD_ONLY_FILE"
+  else
+    rm -f -- "$UNREAD_ONLY_FILE"
+  fi
+}
+
 cmd_list() {
-  local unread_only="" token="" max page ids next counts unread total email
+  local unread_only="" unread_set="" save_pref="" token="" max page ids next counts unread total email
   local live_unread live_starred eff_query
 
   while [ $# -gt 0 ]; do
     case "$1" in
-      --unread) unread_only=1 ;;
+      --unread) unread_only=1; unread_set=1 ;;
+      --all)    unread_only=""; unread_set=1 ;;
+      --save)   save_pref=1 ;;
       --page)   shift; token="${1:-}" ;;
     esac
     shift
   done
+  if [ -z "$unread_set" ] && saved_unread_only; then
+    unread_only=1
+  fi
+  [ -n "$save_pref" ] && save_unread_only "$unread_only"
   # The page token is opaque, comes back from the API and goes straight into
   # the next request. Keep it to the shape tokens have.
   case "$token" in *[!A-Za-z0-9_-]*) token="" ;; esac
@@ -623,14 +648,19 @@ cmd_demo() {
 # longer than one page, because the pager is the one control that cannot be
 # photographed without something to page through.
 demo_list() {
-  local unread_only="" page=1
+  local unread_only="" unread_set="" page=1
   while [ $# -gt 0 ]; do
     case "$1" in
-      --unread) unread_only=1 ;;
+      --unread) unread_only=1; unread_set=1 ;;
+      --all)    unread_only=""; unread_set=1 ;;
+      --save)   ;;
       --page)   shift; page="${1:-1}" ;;
     esac
     shift
   done
+  if [ -z "$unread_set" ] && saved_unread_only; then
+    unread_only=1
+  fi
   case "$page" in ''|*[!0-9]*) page=1 ;; esac
 
   jq -nc --argjson now "$(date +%s)" --argjson size "$(max_messages)" \

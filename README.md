@@ -17,7 +17,7 @@ body, and how long it has been there.
   to the name you gave it. Gmail's own bookkeeping - `INBOX`, the category
   tabs, `IMPORTANT` - is left out; it says nothing you did not know.
 - **Paging** through everything the query matches, 25 at a time.
-- **Unread only**, one button, for when the read ones are in the way.
+- **Unread only**, one button, for when the read ones are in the way — remembered across restarts per account.
 - **Mark all as read**, covering every unread message in the label rather than
   only the page on screen.
 - **Archive or move to Trash from the keyboard**, with Gmail's own `e` and `#`
