@@ -96,6 +96,7 @@ read_config() {
       label) CFG_LABEL="$value" ;;
       max)   CFG_MAX="$value" ;;
       account) CFG_ACCOUNT="$value" ;;
+      gws) CFG_GWS="$value" ;;
       # A key can be scoped to one account: `work.query = is:important`. The
       # scoped value wins over the bare one, so a shared default and a mailbox
       # that wants something else can live in the same file.
@@ -121,7 +122,7 @@ valid_account() {
 
 # Read once with no account in scope, so `account =` itself is picked up, then
 # again with it set so the scoped keys can find their own name.
-CFG_QUERY=""; CFG_LABEL=""; CFG_MAX=""; CFG_ACCOUNT=""
+CFG_QUERY=""; CFG_LABEL=""; CFG_MAX=""; CFG_ACCOUNT=""; CFG_GWS=""
 ACCOUNT=""
 read_config
 ACCOUNT="${OMARCHY_GMAIL_ACCOUNT:-$CFG_ACCOUNT}"
@@ -130,6 +131,9 @@ if [ -n "$ACCOUNT" ]; then
   CFG_QUERY=""; CFG_LABEL=""; CFG_MAX=""
   read_config
 fi
+
+# An explicit executable avoids version-manager shims in the desktop's PATH.
+GWS="${CFG_GWS:-gws}"
 
 # The environment still wins where it is set, so a one-off run can override
 # the file without editing it.
@@ -244,10 +248,10 @@ ensure_json_object() {
 
 demo_on() { readable_file "$DEMO_FILE"; }
 
-demo_on || command -v gws >/dev/null 2>&1 || die "gws not found on PATH - see the README" "gws-missing"
+demo_on || command -v "$GWS" >/dev/null 2>&1 || die "gws executable not found - see the README" "gws-missing"
 
 gws_gmail() {
-  gws gmail "$@" 2>/dev/null
+  "$GWS" gmail "$@" 2>/dev/null
 }
 
 # gws reports a refused request as a JSON object on stdout and still exits 0.
@@ -412,9 +416,10 @@ fill_cache() {
   done <<<"$missing" | xargs -r -P 6 -I {} bash -c '
       id="$1"
       out="$2"
+      gws_bin="$3"
       params=$(jq -nc --arg id "$id" \
         "{userId:\"me\",id:\$id,format:\"metadata\",metadataHeaders:[\"Subject\",\"From\"]}")
-      gws gmail users messages get --params "$params" 2>/dev/null \
+      "$gws_bin" gmail users messages get --params "$params" 2>/dev/null \
         | jq -c "{(.id): {
               subject: ((.payload.headers // [] | map(select(.name == \"Subject\")) | .[0].value) // \"\"),
               from: ((.payload.headers // [] | map(select(.name == \"From\")) | .[0].value) // \"\"),
@@ -423,7 +428,7 @@ fill_cache() {
               threadId: (.threadId // .id),
               lab: [(.labelIds // [])[] | select(startswith(\"Label_\"))]
             }}" > "$out/$id.json" 2>/dev/null
-    ' _ {} "$tmp"
+    ' _ {} "$tmp" "$GWS"
 
   # Merge in one go and keep the file bounded: a mailbox churns, and a cache
   # that only ever grows is a log of everything that passed through it.

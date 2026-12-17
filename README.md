@@ -147,6 +147,16 @@ Changes are picked up on the next refresh, so within a minute.
 `OMARCHY_GMAIL_QUERY`, `OMARCHY_GMAIL_LABEL` and `OMARCHY_GMAIL_MAX` do the
 same job for a one-off run from a terminal, and take precedence over the file.
 
+If the desktop's `gws` command resolves to an inactive version-manager shim,
+set `gws = /absolute/path/to/gws` in this config. Use the installed native
+binary, not its Node launcher or the shim. For an npm installation, it is
+under `@googleworkspace/cli/bin/gws` in that installation's `node_modules`.
+This changes only the widget's executable; it still uses the same `gws`
+credential store. Update the path if that installation is moved or removed.
+
+The override applies to parallel message metadata fetches as well as inbox
+listing, so uncached messages use the same executable and credentials.
+
 ## More than one account
 
 One widget reads one mailbox, so two mailboxes means two widgets. Give each one an `account` in its bar entry in `~/.config/omarchy/shell.json`:
